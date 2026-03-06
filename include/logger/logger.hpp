@@ -2,10 +2,11 @@
 
 #include <atomic>
 #include <chrono>
-#include <condition_variable>
+#include <fstream>
 #include <map>
 #include <memory>
 #include <vector>
+#include <thread>
 #include "concurrentQueue.hpp"
 
 namespace logger {
@@ -29,6 +30,8 @@ namespace logger {
     class Sink{
         public:
             ~Sink() = default;
+            virtual void onClose(){};
+            virtual void onStart(){};
             virtual void log(const std::string& message, const std::string& group, const std::string& timeString, const std::string& levelString){};
     };
 
@@ -54,11 +57,11 @@ namespace logger {
             void stop();
             void flush(bool sink=false);
         
-            void log(LogLevel level, const char* str, const char* group="");
-            void warning(const char* str, const char* group="");
-            void info   (const char* str, const char* group="");
-            void error  (const char* str, const char* group="");
-            void debug  (const char* str, const char* group="");
+            bool log(LogLevel level, const char* str, const char* group="");
+            bool warning(const char* str, const char* group="");
+            bool info   (const char* str, const char* group="");
+            bool error  (const char* str, const char* group="");
+            bool debug  (const char* str, const char* group="");
 
             void logsync(LogLevel level, const char* str, const char* group="");
         private:
@@ -69,7 +72,7 @@ namespace logger {
                 {WARNING, "[WARN] "},
             };
 
-            ConcurrentQueue<Log> logQueue;
+            ConcurrentQueue<Log, 11000> logQueue;
             std::string getTimeString(std::chrono::system_clock::time_point now);
 
             std::vector<std::unique_ptr<Sink>> sinks;
@@ -91,6 +94,13 @@ namespace logger {
     class FileSink: public Sink{
         public:
             void log(const std::string& message, const std::string& group, const std::string& timeString, const std::string& levelString) override;
-            FileSink(const char* path);
+            FileSink(const char* path, bool append=false):path(path), append(append){};
+            void onClose() override;
+            void onStart() override;
+
+        private:
+            std::ofstream file;
+            const char* path;
+            bool append;
     };
 }

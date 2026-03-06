@@ -1,3 +1,10 @@
 link_libraries(logger)
 
-add_executable(mainTest main.cpp)
+enable_testing()
+
+add_executable(benchmark_exe benchmark.cpp)
+
+
+add_test(
+    NAME Benchmark COMMAND benchmark_exe
+)

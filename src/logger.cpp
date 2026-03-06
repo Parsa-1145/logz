@@ -3,6 +3,7 @@
 #include <chrono>
 #include <iostream>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <utility>
@@ -15,30 +16,41 @@ Logger::Logger(LoggerCreateInfo createInfo){
     startTime = std::chrono::high_resolution_clock::now();
 }
 
-// [mm:ss:uu:uu] [] TITLE:description
-void Logger::log(LogLevel level, const char* msg, const char* group){
-    logQueue.push(Log{level, group, msg});
+void FileSink::onClose(){
+    // file.flush();
+    file.close();
+}
+
+void FileSink::onStart(){
+    if (append) {
+        file = std::ofstream(path, std::ios::out | std::ios::app);
+    } else {
+        file = std::ofstream(path);
+    }
+}
+
+bool Logger::log(LogLevel level, const char* msg, const char* group){
+    return logQueue.push(Log{level, group, msg});
 }
 
 void Logger::logsync(LogLevel level, const char* msg, const char* group){
-    Log log = Log{level, group, msg};
-    auto timeString = getTimeString(log.timestamp);
+    auto timeString = getTimeString(std::chrono::high_resolution_clock::now());
     for(const auto& sink : sinks){
-        sink->log(log.message, log.group, timeString, levelStrings[log.level]);
+        sink->log(msg, group, timeString, levelStrings[level]);
     }
 }
 
 void Logger::sinkLoop(){
-    cout<<"Loop started, is running: " << running << endl;
-
     ready.store(true, std::memory_order_release);
+    Log log;
     while(running.load(std::memory_order_acquire)){
-        Log log;
-        logQueue.pop(log);
-
-        auto timeString = getTimeString(log.timestamp);
-        for(const auto& sink : sinks){
-            sink->log(log.message, log.group, timeString, levelStrings[log.level]);
+        if(!logQueue.tryPop(log)){
+            std::this_thread::yield();
+        }else{
+            auto timeString = getTimeString(log.timestamp);
+            for(const auto& sink : sinks){
+                sink->log(log.message, log.group, timeString, levelStrings[log.level]);
+            }
         }
     }
 
@@ -88,35 +100,37 @@ void Logger::addSink(std::unique_ptr<Sink> sink){
 }
 
 void logger::FileSink::log(const std::string& message, const std::string& group, const std::string& timeString, const std::string& levelString){
-
+    file << timeString << " " << levelString << " " << group << message << std::endl;   
 }
 
 void logger::ConsoleSink::log(const std::string& message, const std::string& group, const std::string& timeString, const std::string& levelString){
-    // std::cout << timeString << " " << levelString << " " << group << message << std::endl;   
+    std::cout << timeString << " " << levelString << " " << group << message << std::endl;   
 }
 
-void Logger::warning(const char* str, const char* group) {
-    log(LogLevel::WARNING, str, group);
+bool Logger::warning(const char* str, const char* group) {
+    return log(LogLevel::WARNING, str, group);
 }
 
-void Logger::info(const char* str, const char* group) {
-    log(LogLevel::INFO, str, group);
+bool Logger::info(const char* str, const char* group) {
+    return log(LogLevel::INFO, str, group);
 }
 
-void Logger::error(const char* str, const char* group) {
-    log(LogLevel::ERROR, str, group);
+bool Logger::error(const char* str, const char* group) {
+    return log(LogLevel::ERROR, str, group);
 }
 
-void Logger::debug(const char* str, const char* group) {
-    log(LogLevel::DEBUG, str, group);
+bool Logger::debug(const char* str, const char* group) {
+    return log(LogLevel::DEBUG, str, group);
 }
 
 void Logger::start(){
     running.store(true, std::memory_order_release);
     ready.store(false, std::memory_order_release);
     stopped.store(false, std::memory_order_release);
+    for(const auto& sink: sinks){
+        sink->onStart();
+    }
     sinkThread = std::thread(&Logger::sinkLoop, this);
-    cout << "Started the thread, is running: " << running << endl;
     while (!ready.load(std::memory_order_acquire)) {
     }
 }
@@ -124,10 +138,11 @@ void Logger::start(){
 void Logger::stop(){
     running.store(false, std::memory_order_release);
     stopped.store(false, std::memory_order_release);
-    // log(INFO, "Stopping the logger");
-    cout << "Stopped the thread, is running: " << running << endl;
     while (!stopped.load(std::memory_order_acquire)) {
-        logQueue.wake();
     }
     sinkThread.join();
+    
+    for(const auto& sink: sinks){
+        sink->onClose();
+    }
 }
