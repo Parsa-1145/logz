@@ -12,13 +12,13 @@ public:
         auto currentHead = head.load(std::memory_order_relaxed);
         auto nextHead =  (currentHead + 1) % Capacity;
 
-        if(nextHead == tail.load(std::memory_order_acquire)){
+        if(nextHead == tail.load(std::memory_order_relaxed)){
             return false;
         }
 
         buffer[currentHead] = item;
 
-        head.store(nextHead, std::memory_order_release);
+        head.store(nextHead, std::memory_order_relaxed);
         return true;
     }
     
@@ -47,23 +47,6 @@ public:
 
         tail.store(nextTail, std::memory_order_release);
 
-        return true;
-    }
-
-    bool pop(T& item){
-        auto currentTail = tail.load(std::memory_order_relaxed);
-        auto current_head = head.load(std::memory_order_acquire);
-
-        if (currentTail == head.load(std::memory_order_acquire)) {
-            head.wait(current_head);
-
-            currentTail = tail.load(std::memory_order_acquire);
-        }
-
-        item = std::move(buffer[currentTail]);
-        auto nextTail = (currentTail + 1) % Capacity;
-        tail.store(nextTail, std::memory_order_release);
-        
         return true;
     }
 };

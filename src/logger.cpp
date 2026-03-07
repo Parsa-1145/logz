@@ -3,13 +3,11 @@
 #include <chrono>
 #include <iostream>
 #include <memory>
-#include <stdexcept>
 #include <string>
 #include <thread>
 #include <utility>
 
 using namespace logger;
-using std::cout, std::endl;
 
 Logger::Logger(LoggerCreateInfo createInfo){
     timeFormat = createInfo.timeFormat;
@@ -41,9 +39,9 @@ void Logger::logsync(LogLevel level, const char* msg, const char* group){
 }
 
 void Logger::sinkLoop(){
-    ready.store(true, std::memory_order_release);
+    ready.store(true);
     Log log;
-    while(running.load(std::memory_order_acquire)){
+    while(running.load()){
         if(!logQueue.tryPop(log)){
             std::this_thread::yield();
         }else{
@@ -55,7 +53,7 @@ void Logger::sinkLoop(){
     }
 
     flush(true);
-    stopped.store(true, std::memory_order_release);
+    stopped.store(true);
 }
 void Logger::flush(bool sink){
     while (true) {
@@ -124,9 +122,9 @@ bool Logger::debug(const char* str, const char* group) {
 }
 
 void Logger::start(){
-    running.store(true, std::memory_order_release);
-    ready.store(false, std::memory_order_release);
-    stopped.store(false, std::memory_order_release);
+    running.store(true);
+    ready.store(false);
+    stopped.store(false);
     for(const auto& sink: sinks){
         sink->onStart();
     }
@@ -136,9 +134,9 @@ void Logger::start(){
 }
 
 void Logger::stop(){
-    running.store(false, std::memory_order_release);
-    stopped.store(false, std::memory_order_release);
-    while (!stopped.load(std::memory_order_acquire)) {
+    running.store(false);
+    stopped.store(false);
+    while (!stopped.load()) {
     }
     sinkThread.join();
     

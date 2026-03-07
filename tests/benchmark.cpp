@@ -8,8 +8,8 @@ int main() {
     createInfo.timeFormat = logger::TimeFormat::SINCE_PROGRAM_START;
     logger::Logger log(createInfo);
     log.addSink(std::make_unique<logger::ConsoleSink>());
-    // log.addSink(std::make_unique<logger::FileSink>("test.txt", true));
-    // log.addSink(std::make_unique<logger::FileSink>("test2.txt", true));
+    log.addSink(std::make_unique<logger::FileSink>("test.txt", true));
+    log.addSink(std::make_unique<logger::FileSink>("test2.txt", true));
     
     const int numRuns = 100;
     const int testIterations = 10000;
@@ -23,20 +23,22 @@ int main() {
         for (int i = 0; i < testIterations; i++) {
             misses += !log.log(logger::WARNING, "async");
         }
-        log.flush(true);
         auto asyncTime = std::chrono::high_resolution_clock::now() - prevTime;
+        log.stop();
+        log.start();
         prevTime = std::chrono::high_resolution_clock::now();
         for (int i = 0; i < testIterations; i++) {
             log.logsync(logger::WARNING, "sync");
         }
-        log.stop();
         auto syncTime = std::chrono::high_resolution_clock::now() - prevTime;
+        log.stop();
 
         float meanAsyncTimeNc = ((float) asyncTime.count()) / (testIterations - misses);
         float meanSyncTimeNc = ((float) syncTime.count()) / testIterations;
 
         csvFile << run << "," << meanAsyncTimeNc << "," << meanSyncTimeNc << "," << misses << "\n";
     }
+    
 
     csvFile.close();
     return 0;
