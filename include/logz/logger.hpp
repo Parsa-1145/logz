@@ -131,20 +131,7 @@ namespace logz {
         void sinkLoop();
         std::string getTimeString(std::chrono::system_clock::time_point now);
     };
-}
-
-namespace logzStatic {
-    static logz::Logger logger;
-
-    static bool log     (logz::LogLevel level, std::string str, std::string group=""){return logger.log(level, str, group);}
-
-    static bool warning (std::string str, std::string group=""){return logger.warning (str, group);}
-    static bool info    (std::string str, std::string group=""){return logger.info    (str, group);}
-    static bool error   (std::string str, std::string group=""){return logger.error   (str, group);}
-    static bool debug   (std::string str, std::string group=""){return logger.debug   (str, group);}
-
-    static void start(){logger.start();}
-    static void stop(){logger.stop();}
-
-    static void addSink(std::unique_ptr<logz::Sink> sink){logger.addSink(std::move(sink));}
+    
+    
+    static logz::Logger staticLogger;
 }
