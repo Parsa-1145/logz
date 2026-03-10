@@ -8,7 +8,6 @@
 #include <map>
 #include <string>
 #include <thread>
-#include <utility>
 
 using namespace logz;
 

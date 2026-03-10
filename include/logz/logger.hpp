@@ -7,7 +7,7 @@
 #include <memory>
 #include <vector>
 #include <thread>
-#include "logz/concurrentQueue.hpp"
+#include "logz/concurrent_queue.hpp"
 
 namespace logz {
     
