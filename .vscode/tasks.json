@@ -1,0 +1,18 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Build",
+            "type": "shell",
+            "command" : "cmake --build build",
+            "group": "build"
+        },
+        {
+            "label": "Test",
+            "type": "shell",
+            "command": "ctest --test-dir ./build/tests && python3 ./tests/plot_log_times.py",
+            "dependsOn": "Build",
+            "group": "test"
+        }
+    ]
+}

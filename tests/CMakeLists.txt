@@ -1,4 +1,4 @@
-link_libraries(logger)
+link_libraries(logz)
 
 enable_testing()
 

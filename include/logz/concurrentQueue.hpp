@@ -23,15 +23,15 @@ public:
     }
     
     bool push(T&& item) {
-        auto currentHead = head.load();
+        auto currentHead = head.load(std::memory_order_relaxed);
         auto nextHead = (currentHead + 1) % Capacity;
 
-        if (nextHead == tail.load()) {
+        if (nextHead == tail.load(std::memory_order_relaxed)) {
             return false;
         }
 
         buffer[currentHead] = std::move(item);
-        head.store(nextHead);
+        head.store(nextHead, std::memory_order_relaxed);
         return true;
     }
 
