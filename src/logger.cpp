@@ -6,6 +6,7 @@
 #include <iostream>
 #include <memory>
 #include <map>
+#include <mutex>
 #include <string>
 #include <thread>
 
@@ -78,15 +79,17 @@ LoggerManager& LoggerManager::instance() {
     return instance;
 }
 Logger& LoggerManager::createLogger(TimeFormat timeFormat){
+    std::lock_guard<std::mutex> lock(loggersVectorMutex);
     loggers.push_back(std::move(Logger::create(timeFormat)));
     return *loggers.back();
 }
 void core::LoggerManager::sinkLoop(){
     ready.store(true);
     
-    Log log;
     
+    Log log;
     while(running.load()){
+        std::lock_guard<std::mutex> lock(loggersVectorMutex);
         for(const auto& logger : loggers){
             if(!logger->logQueue.tryPop(log)){
                 std::this_thread::yield();
@@ -175,18 +178,23 @@ void logz::FileSink::log(const std::string& message, const std::string& group, c
     file << timeString << " " << levelStrings.at(level) << " " << group << " - "  << message << std::endl;   
 }
 void FileSink::onClose(){
-    file.close();
+    if(file.is_open()){
+        file.close();
+    }
 }
 
-std::ofstream& FileSink::getFileStream(std::string path){
+std::ofstream& FileSink::getFileStream(const std::string& path) {
     std::lock_guard<std::mutex> lock(fileRegistryMutex);
 
-    if(fileRegistry.contains(path)){
-        return *(fileRegistry.at(path));
-    }else{
-        auto file = std::make_unique<std::ofstream>(path);
-        std::ofstream& ref = *file;
-        fileRegistry[path] = std::move(file);
-        return ref;
+    auto it = fileRegistry.find(path);
+    if (it != fileRegistry.end()) {
+        return *(it->second);
     }
+
+    auto [newIt, inserted] = fileRegistry.emplace(
+        path,
+        std::make_unique<std::ofstream>(path)
+    );
+
+    return *(newIt->second);
 }

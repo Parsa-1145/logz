@@ -101,7 +101,7 @@ namespace logz {
 
             inline static std::map<std::string, std::unique_ptr<std::ofstream>> fileRegistry{};
             inline static std::mutex fileRegistryMutex{};
-            static std::ofstream& getFileStream(std::string path);
+            static std::ofstream& getFileStream(const std::string& path);
 
             std::ofstream& file;
             std::string path;
@@ -150,6 +150,7 @@ namespace logz {
             
         private:        
             std::vector<std::unique_ptr<Logger>> loggers;    
+            std::mutex loggersVectorMutex;
             std::atomic<bool> running = (false);
             std::atomic<bool> ready = (false);
             

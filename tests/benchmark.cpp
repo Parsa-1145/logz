@@ -37,11 +37,7 @@ int main() {
     for (int run = 0; run < numRuns; run++) {
         unsigned int misses = 0;
         auto prevTime = chrono::high_resolution_clock::now();
-        if(run % 2){
-            misses += !log.log(ERROR, "vulkan", "VULKAN");
-        }else{
-            misses += !log.log(ERROR, "async", "NON_VULKAN");
-        }
+        misses += !log.log(ERROR, "async", "NON_VULKAN");
         auto asyncTime = chrono::high_resolution_clock::now() - prevTime;
         
 

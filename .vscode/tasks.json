@@ -4,7 +4,7 @@
         {
             "label": "Build",
             "type": "shell",
-            "command" : "cmake --build build",
+            "command" : "cmake --build build --config Debug",
             "group": "build"
         },
         {
@@ -13,6 +13,14 @@
             "command": "ctest --test-dir ./build/tests && python3 ./tests/plot_log_times.py",
             "dependsOn": "Build",
             "group": "test"
-        }
+        },
+        {
+            "label": "Configure Build Dir",
+            "type": "shell",
+            "group": "build",
+            "linux": {
+                "command": "rm -rf build && cmake -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCMAKE_BUILD_TYPE=Debug -DENGINEZ_BUILD_EXAMPLES=ON"
+            }
+        },
     ]
 }
