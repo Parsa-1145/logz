@@ -6,6 +6,7 @@
 #include <iostream>
 #include <memory>
 #include <map>
+#include <new>
 #include <string>
 #include <thread>
 
@@ -111,26 +112,47 @@ void Logger::sinkLoop(){
 
 // ---------------------- THREADING --------------------- //
 
-void Logger::start(){
+Logger::Logger(TimeFormat timeFormat): timeFormat(timeFormat){
+    if(running.load()) return;
+
     running.store(true);
     ready.store(false);
     sinkThread = std::thread(&Logger::sinkLoop, this);
     while (!ready.load()) {}
 }
+Logger::~Logger(){
+    if(running.load()) {
+        running.store(false);
+        
+        sinkThread.join();
+        for(const auto& sink: sinks){
+            sink->onClose();
+        }
+    }
+}
 void Logger::stop(){
+    if(!running.load()) return;
     running.store(false);
-
+    
     sinkThread.join();
     for(const auto& sink: sinks){
         sink->onClose();
     }
 }
+void Logger::start(){
+    if(running.load()) return;
+
+    running.store(true);
+    ready.store(false);
+    sinkThread = std::thread(&Logger::sinkLoop, this);
+    while (!ready.load()) {}
+}
+
+// ------------------------ SINKS ----------------------- //
 
 void Logger::addSink(std::unique_ptr<Sink> sink){
     sinks.push_back(std::move(sink));
 }
-
-// ------------------------ SINKS ----------------------- //
 
 // ----------------------- CONSOLE ---------------------- //
 

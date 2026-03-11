@@ -101,12 +101,13 @@ namespace logz {
 
     class Logger{
     public:
-        Logger(TimeFormat timeFormat = SINCE_PROGRAM_START): timeFormat(timeFormat){}
+        Logger(TimeFormat timeFormat = SINCE_PROGRAM_START);
+        ~Logger();
+
+        void stop();
+        void start();
 
         void addSink(std::unique_ptr<Sink> sink);
-  
-        void start();
-        void stop();
         
         bool log(LogLevel level, std::string str, std::string group="");
 
@@ -131,7 +132,6 @@ namespace logz {
         void sinkLoop();
         std::string getTimeString(std::chrono::system_clock::time_point now);
     };
-    
     
     static logz::Logger staticLogger;
 }
