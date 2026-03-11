@@ -19,11 +19,11 @@ int getChronoTime(int runs = 1000){
 }
 
 int main() {
-    Logger& log = createLogger(logz::SINCE_PROGRAM_START);
+    Logger& log = createLogger(logz::SINCE_PROGRAM_START, "VUlKAN");
 
-    ConsoleSink& consoleSink = log.addConsoleSink(true, {}, LogLevel::INFO);
-    FileSink& fileSink = log.addFileSink("log.txt", {"NON_VULKAN"}, LogLevel::DEBUG);
-    FileSink& fileSink2 = log.addFileSink("log2.txt", {"VULKAN"}, LogLevel::DEBUG);
+    ConsoleSink& consoleSink = log.addConsoleSink(true, LogLevel::INFO);
+    FileSink& fileSink = log.addFileSink("log.txt", LogLevel::DEBUG);
+    FileSink& fileSink2 = log.addFileSink("log2.txt", LogLevel::DEBUG);
 
     const int numRuns = 10000;
 
@@ -37,7 +37,7 @@ int main() {
     for (int run = 0; run < numRuns; run++) {
         unsigned int misses = 0;
         auto prevTime = chrono::high_resolution_clock::now();
-        misses += !log.log(ERROR, "async", "NON_VULKAN");
+        misses += !log.log(ERROR, "async");
         auto asyncTime = chrono::high_resolution_clock::now() - prevTime;
         
 

@@ -38,13 +38,12 @@ namespace logz {
     namespace core {
         struct Log{
             std::string message;
-            std::string group;
             LogLevel level;
             std::chrono::system_clock::time_point timestamp;
     
             Log() {}
-            Log(LogLevel lvl, std::string grp, std::string msg)
-            : level(lvl), group(std::move(grp)), message(std::move(msg)), 
+            Log(LogLevel lvl, std::string msg)
+            : level(lvl), message(std::move(msg)), 
             timestamp(std::chrono::system_clock::now()) {}
         };
     }
@@ -56,33 +55,22 @@ namespace logz {
         friend class Logger;
         
         public:
-            void setAllowedGroups(std::vector<std::string> allowedGroups){this->allowedGroups = std::move(allowedGroups);}
             void setLogLevel(LogLevel logLevel){this->logLevel=logLevel;}
         
         protected:
         
             LogLevel logLevel;
-            std::vector<std::string> allowedGroups;
         
-            Sink(std::vector<std::string> allowedGroups, LogLevel logLevel):allowedGroups(allowedGroups), logLevel(logLevel){std::cout<<"asdasd"<<std::endl;};
+            Sink(LogLevel logLevel): logLevel(logLevel){};
             virtual void onClose(){};
-            virtual void log(const std::string& message, const std::string& group, const std::string& timeString, LogLevel level){};
-
-            bool canSink(LogLevel level,std::string& group){
-                if(level > logLevel) return false;
-                if (allowedGroups.empty() || group.empty()) return true;
-                for (const auto& g: allowedGroups){
-                    if (!g.compare(group)) return true;
-                }
-                return false;
-            }
+            virtual void log(const std::string& message, const std::string& loggerName, const std::string& timeString, LogLevel level){};
     };
     
     class ConsoleSink: public Sink{
         public:
-            void log(const std::string& message, const std::string& group, const std::string& timeString, LogLevel level) override;
-            ConsoleSink(bool colored, std::vector<std::string> allowedGroups, LogLevel logLevel)
-            : Sink(allowedGroups, logLevel), colored(colored) {}
+            void log(const std::string& message, const std::string& loggerName, const std::string& timeString, LogLevel level) override;
+            ConsoleSink(bool colored, LogLevel logLevel)
+            : Sink(logLevel), colored(colored) {}
         
         private:
 
@@ -92,12 +80,12 @@ namespace logz {
     
     class FileSink: public Sink{
         public:
-            FileSink(std::string path, std::vector<std::string> allowedGroups, LogLevel logLevel)
-            : Sink(allowedGroups, logLevel), path(path), file(getFileStream(path)) {}
+            FileSink(std::string path, LogLevel logLevel)
+            : Sink(logLevel), path(path), file(getFileStream(path)) {}
             void onClose() override;
 
         private:
-            void log(const std::string& message, const std::string& group, const std::string& timeString, LogLevel level) override;
+            void log(const std::string& message, const std::string& loggerName, const std::string& timeString, LogLevel level) override;
 
             inline static std::map<std::string, std::unique_ptr<std::ofstream>> fileRegistry{};
             inline static std::mutex fileRegistryMutex{};
@@ -114,23 +102,21 @@ namespace logz {
         ~Logger();
         
         void addSink(std::unique_ptr<Sink> sink);
-        ConsoleSink& addConsoleSink(bool colored, std::vector<std::string> allowedGroups, LogLevel logLevel);
-        FileSink& addFileSink(std::string path, std::vector<std::string> allowedGroups, LogLevel logLevel);
+        ConsoleSink& addConsoleSink(bool colored, LogLevel logLevel);
+        FileSink& addFileSink(std::string path, LogLevel logLevel);
         
-        bool log(LogLevel level, std::string str, std::string group="");
+        bool log(LogLevel level, std::string str);
         
-        bool warning(std::string str, std::string group="");
-        bool info   (std::string str, std::string group="");
-        bool error  (std::string str, std::string group="");
-        bool debug  (std::string str, std::string group="");
-
+        bool warning(std::string str);
+        bool info   (std::string str);
+        bool error  (std::string str);
+        bool debug  (std::string str);
     private:
         friend class core::LoggerManager;
+
+        const std::string name;
     
-        Logger(TimeFormat timeFormat = SINCE_PROGRAM_START):timeFormat(timeFormat){};
-        static std::unique_ptr<Logger> create(TimeFormat fmt) {
-            return std::unique_ptr<Logger>(new Logger(fmt));
-        }
+        Logger(TimeFormat timeFormat, std::string name):timeFormat(timeFormat), name(name){};
         
         TimeFormat timeFormat;
         ConcurrentQueue<core::Log, 10000> logQueue;
@@ -146,7 +132,7 @@ namespace logz {
             std::string getTimeString(std::chrono::system_clock::time_point now, TimeFormat timeFormat);
             const std::chrono::time_point<std::chrono::high_resolution_clock> startTime = std::chrono::high_resolution_clock::now();
             
-            Logger& createLogger(TimeFormat timeFormat);
+            Logger& createLogger(TimeFormat timeFormat, std::string name);
             
         private:        
             std::vector<std::unique_ptr<Logger>> loggers;    
@@ -162,5 +148,5 @@ namespace logz {
         };
     };
 
-    Logger& createLogger(TimeFormat timeFormat);
+    Logger& createLogger(TimeFormat timeFormat, std::string name);
 }
