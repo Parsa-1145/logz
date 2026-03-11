@@ -6,6 +6,7 @@
 #include <iostream>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 #include <thread>
@@ -92,14 +93,17 @@ namespace logz {
     class FileSink: public Sink{
         public:
             FileSink(std::string path, std::vector<std::string> allowedGroups, LogLevel logLevel)
-            : Sink(allowedGroups, logLevel), path(path) {
-                file = std::ofstream(path);
-            }
+            : Sink(allowedGroups, logLevel), path(path), file(getFileStream(path)) {}
             void onClose() override;
 
         private:
             void log(const std::string& message, const std::string& group, const std::string& timeString, LogLevel level) override;
-            std::ofstream file;
+
+            inline static std::map<std::string, std::unique_ptr<std::ofstream>> fileRegistry{};
+            inline static std::mutex fileRegistryMutex{};
+            static std::ofstream& getFileStream(std::string path);
+
+            std::ofstream& file;
             std::string path;
     };
 
