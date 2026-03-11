@@ -6,11 +6,15 @@
 #include <iostream>
 #include <memory>
 #include <map>
-#include <new>
 #include <string>
 #include <thread>
 
 using namespace logz;
+using namespace logz::core;
+
+// ----------------- CORE IMPLEMENTATION ---------------- //
+
+
 
 // ---------------------- CONSTANTS --------------------- //
 
@@ -30,7 +34,7 @@ const std::map<LogLevel, const char*> ConsoleSink::levelColors = {
 
 // ----------------------- UTILITY ---------------------- //
 
-std::string Logger::getTimeString(std::chrono::system_clock::time_point now){
+std::string LoggerManager::getTimeString(std::chrono::system_clock::time_point now, TimeFormat timeFormat){
     std::stringstream ss;
     
     if (timeFormat == SINCE_PROGRAM_START){
@@ -55,43 +59,52 @@ std::string Logger::getTimeString(std::chrono::system_clock::time_point now){
     return ss.str();
 }
 
-// ----------------------- LOGGING ---------------------- //
+// ----------------------- MANAGER ---------------------- //
 
-bool Logger::warning(std::string str, std::string group) {
-    return log(LogLevel::WARNING, str, group);
+LoggerManager::LoggerManager(){
+    running.store(true);
+    ready.store(false);
+    sinkThread = std::thread(&LoggerManager::sinkLoop, this);
+    while (!ready.load()) {}
 }
-bool Logger::info(std::string str, std::string group) {
-    return log(LogLevel::INFO, str, group);
+LoggerManager::~LoggerManager(){
+    running.store(false);
+    ready.store(false);
+    sinkThread.join();
+    while (!ready.load()) {}
 }
-bool Logger::error(std::string str, std::string group) {
-    return log(LogLevel::ERROR, str, group);
+LoggerManager& LoggerManager::instance() {
+    static LoggerManager instance;
+    return instance;
 }
-bool Logger::debug(std::string str, std::string group) {
-    return log(LogLevel::DEBUG, str, group);
+Logger& LoggerManager::createLogger(TimeFormat timeFormat){
+    loggers.push_back(std::move(Logger::create(timeFormat)));
+    return *loggers.back();
 }
-bool Logger::log(LogLevel level, std::string msg, std::string group){
-    return logQueue.push(Log{level, group, msg});
-}
-void Logger::logsync(LogLevel level, std::string msg, std::string group){
-    auto timeString = getTimeString(std::chrono::high_resolution_clock::now());
-    for(const auto& sink : sinks){
-        if(sink->canSink(level, group)){
-            sink->log(msg, group, timeString, level);
-        }
-    }
-}
-
-void Logger::sinkLoop(){
+void core::LoggerManager::sinkLoop(){
     ready.store(true);
-    startTime = std::chrono::high_resolution_clock::now();
     
     Log log;
+    
     while(running.load()){
-        if(!logQueue.tryPop(log)){
-            std::this_thread::yield();
-        }else{
-            auto timeString = getTimeString(log.timestamp);
-            for(const auto& sink : sinks){
+        for(const auto& logger : loggers){
+            if(!logger->logQueue.tryPop(log)){
+                std::this_thread::yield();
+            }else{
+                auto timeString = getTimeString(log.timestamp, logger->timeFormat);
+                for(const auto& sink : logger->sinks){
+                    if(sink->canSink(log.level, log.group)){
+                        sink->log(log.message, log.group, timeString, log.level);
+                    }
+                }
+            }
+        }
+    }
+
+    for(const auto& logger : loggers){
+        while (logger->logQueue.tryPop(log)){
+            auto timeString = getTimeString(log.timestamp, logger->timeFormat);
+            for(const auto& sink : logger->sinks){
                 if(sink->canSink(log.level, log.group)){
                     sink->log(log.message, log.group, timeString, log.level);
                 }
@@ -99,53 +112,29 @@ void Logger::sinkLoop(){
         }
     }
 
-    while (true) {
-        Log log;
-        if(!logQueue.tryPop(log)) break;
-    
-        auto timeString = getTimeString(log.timestamp);
-        for(const auto& sink : sinks){
-            sink->log(log.message, log.group, timeString, log.level);
-        }
-    }
+    ready.store(true);
 }
 
-// ---------------------- THREADING --------------------- //
-
-Logger::Logger(TimeFormat timeFormat): timeFormat(timeFormat){
-    if(running.load()) return;
-
-    running.store(true);
-    ready.store(false);
-    sinkThread = std::thread(&Logger::sinkLoop, this);
-    while (!ready.load()) {}
+Logger& logz::createLogger(TimeFormat timeFormat){
+    return LoggerManager::instance().createLogger(timeFormat);
 }
-Logger::~Logger(){
-    if(running.load()) {
-        running.store(false);
-        
-        sinkThread.join();
-        for(const auto& sink: sinks){
-            sink->onClose();
-        }
-    }
-}
-void Logger::stop(){
-    if(!running.load()) return;
-    running.store(false);
-    
-    sinkThread.join();
-    for(const auto& sink: sinks){
-        sink->onClose();
-    }
-}
-void Logger::start(){
-    if(running.load()) return;
 
-    running.store(true);
-    ready.store(false);
-    sinkThread = std::thread(&Logger::sinkLoop, this);
-    while (!ready.load()) {}
+// ----------------------- LOGGING ---------------------- //
+
+bool Logger::warning(std::string str, std::string group) {
+    return log(LogLevel::WARNING, str, group);
+}    
+bool Logger::info(std::string str, std::string group) {
+    return log(LogLevel::INFO, str, group);
+}    
+bool Logger::error(std::string str, std::string group) {
+    return log(LogLevel::ERROR, str, group);
+}    
+bool Logger::debug(std::string str, std::string group) {
+    return log(LogLevel::DEBUG, str, group);
+}    
+bool Logger::log(LogLevel level, std::string msg, std::string group){
+    return logQueue.push(Log{level, group, msg});
 }
 
 // ------------------------ SINKS ----------------------- //
@@ -153,21 +142,37 @@ void Logger::start(){
 void Logger::addSink(std::unique_ptr<Sink> sink){
     sinks.push_back(std::move(sink));
 }
+ConsoleSink& Logger::addConsoleSink(bool colored, std::vector<std::string> allowedGroups, LogLevel logLevel){
+    auto consoleSink = std::make_unique<ConsoleSink>(true, allowedGroups, logLevel);
+    addSink(std::move(consoleSink));
+    return dynamic_cast<ConsoleSink&>(*sinks.back());
+}
+FileSink& Logger::addFileSink(std::string path, std::vector<std::string> allowedGroups, LogLevel logLevel){
+    auto fileSink = std::make_unique<FileSink>(path, allowedGroups, logLevel);
+    addSink(std::move(fileSink));
+    return dynamic_cast<FileSink&>(*sinks.back());
+}
 
-// ----------------------- CONSOLE ---------------------- //
-
-void logz::ConsoleSink::log(const std::string& message, const std::string& group, const std::string& timeString, LogLevel level){
-    if(colored){
-        std::cout << timeString << " " << levelColors.at(level) << levelStrings.at(level) << "\033[0m" << " " << group << message << std::endl;   
-    }else{
-        std::cout << timeString << " " << levelStrings.at(level) << " " << group << message << std::endl;   
+Logger::~Logger(){
+    for(const auto& sink: sinks){
+        sink->onClose();
     }
 }
 
-// ------------------------ FILE ------------------------ //
+// -------- CONSOLE -------- //
+
+void logz::ConsoleSink::log(const std::string& message, const std::string& group, const std::string& timeString, LogLevel level){
+    if(colored){
+        std::cout << timeString << " " << levelColors.at(level) << levelStrings.at(level) << "\033[0m" << " " << group << " - " << message << std::endl;   
+    }else{
+        std::cout << timeString << " " << levelStrings.at(level) << " " << group << " - " << message << std::endl;   
+    }
+}
+
+// --------- FILE --------- //
 
 void logz::FileSink::log(const std::string& message, const std::string& group, const std::string& timeString, LogLevel level){
-    file << timeString << " " << levelStrings.at(level) << " " << group << message << std::endl;   
+    file << timeString << " " << levelStrings.at(level) << " " << group << " - "  << message << std::endl;   
 }
 void FileSink::onClose(){
     file.close();

@@ -1,10 +1,11 @@
+#include <array>
 #include <atomic>
 #include <cstddef>
 
 template<typename T, std::size_t Capacity = 1024>
 class ConcurrentQueue{
 private:
-    T buffer[Capacity];
+    std::array<T, Capacity> buffer;
     std::atomic<unsigned int> head;
     std::atomic<unsigned int> tail;
 public:

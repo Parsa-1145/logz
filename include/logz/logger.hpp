@@ -3,13 +3,19 @@
 #include <atomic>
 #include <chrono>
 #include <fstream>
+#include <iostream>
 #include <map>
 #include <memory>
+#include <string>
 #include <vector>
 #include <thread>
 #include "logz/concurrent_queue.hpp"
 
+
 namespace logz {
+    namespace core {
+        class LoggerManager;
+    }
     
     // ------------------------ ENUMS ----------------------- //
     
@@ -28,34 +34,36 @@ namespace logz {
     
     // ----------------------- STRUCTS ---------------------- //
 
-    struct Log{
-        std::string message;
-        std::string group;
-        LogLevel level;
-        std::chrono::system_clock::time_point timestamp;
-
-        Log() {}
-        Log(LogLevel lvl, std::string grp, std::string msg)
-        : level(lvl), group(std::move(grp)), message(std::move(msg)), 
-          timestamp(std::chrono::system_clock::now()) {}
-    };
+    namespace core {
+        struct Log{
+            std::string message;
+            std::string group;
+            LogLevel level;
+            std::chrono::system_clock::time_point timestamp;
+    
+            Log() {}
+            Log(LogLevel lvl, std::string grp, std::string msg)
+            : level(lvl), group(std::move(grp)), message(std::move(msg)), 
+            timestamp(std::chrono::system_clock::now()) {}
+        };
+    }
 
     // ------------------------ SINKS ----------------------- //
 
     class Sink{
+        friend class core::LoggerManager;
         friend class Logger;
         
         public:
-            Sink(std::vector<std::string> allowedGroups, LogLevel logLevel):allowedGroups(allowedGroups), logLevel(logLevel){};
-            ~Sink() = default;
-
-            void setLogLevel(LogLevel logLevel){this->logLevel=logLevel;}
             void setAllowedGroups(std::vector<std::string> allowedGroups){this->allowedGroups = std::move(allowedGroups);}
-    
+            void setLogLevel(LogLevel logLevel){this->logLevel=logLevel;}
+        
         protected:
+        
             LogLevel logLevel;
             std::vector<std::string> allowedGroups;
-
+        
+            Sink(std::vector<std::string> allowedGroups, LogLevel logLevel):allowedGroups(allowedGroups), logLevel(logLevel){std::cout<<"asdasd"<<std::endl;};
             virtual void onClose(){};
             virtual void log(const std::string& message, const std::string& group, const std::string& timeString, LogLevel level){};
 
@@ -63,7 +71,7 @@ namespace logz {
                 if(level > logLevel) return false;
                 if (allowedGroups.empty() || group.empty()) return true;
                 for (const auto& g: allowedGroups){
-                    if (g.compare(group)) return true;
+                    if (!g.compare(group)) return true;
                 }
                 return false;
             }
@@ -71,13 +79,12 @@ namespace logz {
     
     class ConsoleSink: public Sink{
         public:
+            void log(const std::string& message, const std::string& group, const std::string& timeString, LogLevel level) override;
             ConsoleSink(bool colored, std::vector<std::string> allowedGroups, LogLevel logLevel)
             : Sink(allowedGroups, logLevel), colored(colored) {}
-            
-            void log(const std::string& message, const std::string& group, const std::string& timeString, LogLevel level) override;
-
-            void setColored(){}
+        
         private:
+
             bool colored;
             static const std::map<LogLevel, const char*> levelColors;
     };
@@ -88,9 +95,8 @@ namespace logz {
             : Sink(allowedGroups, logLevel), path(path) {
                 file = std::ofstream(path);
             }
-            
             void onClose() override;
-        
+
         private:
             void log(const std::string& message, const std::string& group, const std::string& timeString, LogLevel level) override;
             std::ofstream file;
@@ -101,37 +107,55 @@ namespace logz {
 
     class Logger{
     public:
-        Logger(TimeFormat timeFormat = SINCE_PROGRAM_START);
         ~Logger();
-
-        void stop();
-        void start();
-
+        
         void addSink(std::unique_ptr<Sink> sink);
+        ConsoleSink& addConsoleSink(bool colored, std::vector<std::string> allowedGroups, LogLevel logLevel);
+        FileSink& addFileSink(std::string path, std::vector<std::string> allowedGroups, LogLevel logLevel);
         
         bool log(LogLevel level, std::string str, std::string group="");
-
+        
         bool warning(std::string str, std::string group="");
         bool info   (std::string str, std::string group="");
         bool error  (std::string str, std::string group="");
         bool debug  (std::string str, std::string group="");
-        
-        void logsync(LogLevel level, std::string str, std::string group="");
 
     private:
-        std::chrono::time_point<std::chrono::high_resolution_clock> startTime;
-        TimeFormat timeFormat;
-        ConcurrentQueue<Log, 11000> logQueue;
-
-        std::vector<std::unique_ptr<Sink>> sinks;
+        friend class core::LoggerManager;
+    
+        Logger(TimeFormat timeFormat = SINCE_PROGRAM_START):timeFormat(timeFormat){};
+        static std::unique_ptr<Logger> create(TimeFormat fmt) {
+            return std::unique_ptr<Logger>(new Logger(fmt));
+        }
         
-        std::thread sinkThread;
-        std::atomic<bool> running = (false);
-        std::atomic<bool> ready = (false);
-
-        void sinkLoop();
-        std::string getTimeString(std::chrono::system_clock::time_point now);
+        TimeFormat timeFormat;
+        ConcurrentQueue<core::Log, 10000> logQueue;
+        
+        std::vector<std::unique_ptr<Sink>> sinks;
     };
     
-    static logz::Logger staticLogger;
+    namespace core {
+        class LoggerManager{
+        public:
+            
+            static LoggerManager& instance();
+            std::string getTimeString(std::chrono::system_clock::time_point now, TimeFormat timeFormat);
+            const std::chrono::time_point<std::chrono::high_resolution_clock> startTime = std::chrono::high_resolution_clock::now();
+            
+            Logger& createLogger(TimeFormat timeFormat);
+            
+        private:        
+            std::vector<std::unique_ptr<Logger>> loggers;    
+            std::atomic<bool> running = (false);
+            std::atomic<bool> ready = (false);
+            
+            std::thread sinkThread;
+        
+            LoggerManager();
+            ~LoggerManager();
+            void sinkLoop();
+        };
+    };
+
+    Logger& createLogger(TimeFormat timeFormat);
 }

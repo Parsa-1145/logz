@@ -19,47 +19,34 @@ int getChronoTime(int runs = 1000){
 }
 
 int main() {
-    Logger log(TimeFormat::SINCE_PROGRAM_START);
+    Logger& log = createLogger(logz::SINCE_PROGRAM_START);
 
-    auto consoleSink = make_unique<ConsoleSink>(true, vector<string>{}, LogLevel::INFO);
-    auto fileSink = make_unique<FileSink>("log.txt", vector<string>{}, LogLevel::DEBUG);
-    auto fileSink2 = make_unique<FileSink>("log2.txt", vector<string>{}, LogLevel::DEBUG);
+    ConsoleSink& consoleSink = log.addConsoleSink(true, {}, LogLevel::INFO);
+    FileSink& fileSink = log.addFileSink("log.txt", {"NON_VULKAN"}, LogLevel::DEBUG);
+    FileSink& fileSink2 = log.addFileSink("log2.txt", {"VULKAN"}, LogLevel::DEBUG);
 
-    log.addSink(std::move(consoleSink));
-    log.addSink(std::move(fileSink));
-    log.addSink(std::move(fileSink2));
-    
-    const int numRuns = 100;
-    const int testIterations = 10000;
+    const int numRuns = 10000;
 
     ofstream csvFile("logging_benchmark.csv");
-    csvFile << "run,async_time_ns,sync_time_ns,async_misses\n";
+    csvFile << "run,async_time_ns,async_misses\n";
 
     auto chronoError = getChronoTime();
 
     cout<<chronoError<<endl;
 
     for (int run = 0; run < numRuns; run++) {
-        log.start();
         unsigned int misses = 0;
         auto prevTime = chrono::high_resolution_clock::now();
-        for (int i = 0; i < testIterations; i++) {
-            misses += !log.log(ERROR, "async");
+        if(run % 2){
+            misses += !log.log(ERROR, "vulkan", "VULKAN");
+        }else{
+            misses += !log.log(ERROR, "async", "NON_VULKAN");
         }
         auto asyncTime = chrono::high_resolution_clock::now() - prevTime;
-        log.stop();
-        log.start();
-        prevTime = chrono::high_resolution_clock::now();
-        for (int i = 0; i < testIterations; i++) {
-            log.logsync(WARNING, "sync");
-        }
-        auto syncTime = chrono::high_resolution_clock::now() - prevTime;
-        log.stop();
+        
 
-        float meanAsyncTimeNc = (((float) asyncTime.count()) / (testIterations - misses)) - chronoError;
-        float meanSyncTimeNc = (((float) syncTime.count()) / testIterations) - chronoError;
-
-        csvFile << run << "," << meanAsyncTimeNc << "," << meanSyncTimeNc << "," << misses << "\n";
+        float meanAsyncTimeNc = ((float) asyncTime.count());
+        csvFile << run << "," << meanAsyncTimeNc << "," << misses << "\n";
     }
     
     csvFile.close();

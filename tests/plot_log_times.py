@@ -35,7 +35,7 @@ plt.rcParams['axes.edgecolor'] = TEXT_COLOR
 # Read CSV file
 df = pd.read_csv(CSV_FILE)
 # Verify required columns exist
-required_cols = ["async_time_ns", "sync_time_ns", "async_misses"]
+required_cols = ["async_time_ns", "async_misses"]
 if not all(col in df.columns for col in required_cols):
     raise ValueError(f"CSV must contain columns: {required_cols}")
 
@@ -43,11 +43,11 @@ if not all(col in df.columns for col in required_cols):
 # PLOT CREATION
 # ======================
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5), dpi=DPI)
-fig2, (ax3) = plt.subplots(1, 1, figsize=(12, 5), dpi=DPI)
+ax1: plt.Axes
+ax2: plt.Axes
 
 # Set figure background explicitly (sometimes rcParams doesn't catch it immediately)
 fig.patch.set_facecolor(BG_COLOR)
-fig2.patch.set_facecolor(BG_COLOR)
 
 plt.suptitle("Logging Time Distributions", fontsize=16, fontweight='bold', color=TEXT_COLOR)
 
@@ -61,31 +61,22 @@ ax1.grid(axis='y', alpha=0.3, color=GRID_COLOR) # Set grid color
 
 # --- Sync Histogram ---
 # Changed color to 'magenta' or 'orange' for contrast
-ax2.hist(df["sync_time_ns"], bins=BIN_COUNT, color='magenta', edgecolor='white', alpha=0.7)
-ax2.set_title("Sync Logging", fontsize=12, fontweight='bold')
-ax2.set_xlabel("Time (nanoseconds)", fontsize=10)
-ax2.set_ylabel("Frequency", fontsize=10)
-ax2.grid(axis='y', alpha=0.3, color=GRID_COLOR) # Set grid color
 
-ax3.hist(df["async_misses"], bins=BIN_COUNT, color='magenta', edgecolor='white', alpha=0.7)
-ax3.set_title("Async misses", fontsize=12, fontweight='bold')
-ax3.set_xlabel("Misses (count)", fontsize=10)
-ax3.set_ylabel("Frequency", fontsize=10)
-ax3.grid(axis='y', alpha=0.3, color=GRID_COLOR) # Set grid color
+ax2.plot(df["async_misses"].astype(int), color='magenta', alpha=0.8)
+ax2.set_title("Async Misses (per run)", fontsize=12, fontweight='bold')
+ax2.set_xlabel("Run index", fontsize=10)
+ax2.set_ylabel("Miss (0=False, 1=True)", fontsize=10)
+ax2.set_ylim(-0.1, 1.1)  # Keeps plot visually clean
+ax2.grid(axis='y', alpha=0.3, color=GRID_COLOR)
 
 # Add median lines for comparison
 async_median = np.median(df["async_time_ns"])
-sync_median = np.median(df["sync_time_ns"])
+
 
 # Changed median line color to yellow for visibility
 ax1.axvline(async_median, color='yellow', linestyle='--', label=f'Median: {async_median:.0f} ns')
 ax1.legend(facecolor=AX_COLOR, edgecolor=TEXT_COLOR, labelcolor=TEXT_COLOR)
 
-ax2.axvline(sync_median, color='yellow', linestyle='--', label=f'Median: {sync_median:.0f} ns')
-ax2.legend(facecolor=AX_COLOR, edgecolor=TEXT_COLOR, labelcolor=TEXT_COLOR)
-
 # Adjust layout and save
 plt.tight_layout(rect=[0, 0, 1, 0.95])
 plt.show()
-
-print(f"Async median: {async_median:.0f} ns | Sync median: {sync_median:.0f} ns")
