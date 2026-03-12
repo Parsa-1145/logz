@@ -21,11 +21,11 @@ int getChronoTime(int runs = 1000){
 int main() {
     Logger& log = createLogger(logz::SINCE_PROGRAM_START, "VUlKAN");
 
-    ConsoleSink& consoleSink = log.addConsoleSink(true, LogLevel::INFO);
+    ConsoleSink& consoleSink = log.addConsoleSink(true, LogLevel::DEBUG);
     FileSink& fileSink = log.addFileSink("log.txt", LogLevel::DEBUG);
     FileSink& fileSink2 = log.addFileSink("log2.txt", LogLevel::DEBUG);
 
-    const int numRuns = 10000;
+    const int numRuns = 3000;
 
     ofstream csvFile("logging_benchmark.csv");
     csvFile << "run,async_time_ns,async_misses\n";
@@ -37,11 +37,14 @@ int main() {
     for (int run = 0; run < numRuns; run++) {
         unsigned int misses = 0;
         auto prevTime = chrono::high_resolution_clock::now();
-        misses += !log.log(ERROR, "async");
+        misses += !log.log(ERROR, "err");
+        misses += !log.log(DEBUG, "debug");
+        misses += !log.log(INFO, "info");
+        misses += !log.log(WARNING, "warning");
         auto asyncTime = chrono::high_resolution_clock::now() - prevTime;
         
 
-        float meanAsyncTimeNc = ((float) asyncTime.count());
+        float meanAsyncTimeNc = ((float) asyncTime.count()) / 4;
         csvFile << run << "," << meanAsyncTimeNc << "," << misses << "\n";
     }
     

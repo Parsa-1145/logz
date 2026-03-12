@@ -16,13 +16,13 @@ using namespace logz::core;
 // ---------------------- CONSTANTS --------------------- //
 
 const std::map<LogLevel, const char*> levelStrings{
-    {ERROR, "[ERROR]"}, {INFO, "[INFO]"}, {DEBUG, "[DEBUG]"}, {WARNING, "[WARN]"}, {NONE, ""},
+    {ERROR, "[ERROR]"}, {INFO, "[INFO] "}, {DEBUG, "[DEBUG]"}, {WARNING, "[WARN] "}, {NONE, ""},
 };
 const std::map<LogLevel, const char*> ConsoleSink::levelColors = {
-    {ERROR, "\033[41m"},
-    {INFO, "\033[44m"},
-    {DEBUG, "\033[46m"},
-    {WARNING, "\033[43m"},
+    {ERROR, "\033[31m"},
+    {INFO, "\033[34m"},
+    {DEBUG, "\033[33m"},
+    {WARNING, "\033[38;5;208m"},
 };
 
 // ----------------------- UTILITY ---------------------- //

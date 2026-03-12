@@ -1,0 +1,4 @@
+[00:00:001:409] [ERROR] [VUlKAN] err
+[00:00:001:411] [DEBUG] [VUlKAN] debug
+[00:00:001:412] [INFO]  [VUlKAN] info
+[00:00:001:413] [WARN]  [VUlKAN] warning
