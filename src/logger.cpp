@@ -85,7 +85,7 @@ void core::LoggerManager::sinkLoop() {
             } else {
                 auto timeString = getTimeString(log.timestamp, logger->timeFormat);
                 for (const auto& sink : logger->sinks) {
-                    if (sink->logLevel > log.level) {
+                    if (sink->logLevel >= log.level) {
                         sink->log(log.message, logger->name, timeString, log.level);
                     }
                 }
@@ -97,7 +97,7 @@ void core::LoggerManager::sinkLoop() {
         while (logger->logQueue.tryPop(log)) {
             auto timeString = getTimeString(log.timestamp, logger->timeFormat);
             for (const auto& sink : logger->sinks) {
-                if (sink->logLevel > log.level) {
+                if (sink->logLevel >= log.level) {
                     sink->log(log.message, logger->name, timeString, log.level);
                 }
             }
