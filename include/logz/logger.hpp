@@ -109,7 +109,7 @@ namespace logz {
         Logger(TimeFormat timeFormat, std::string name) : timeFormat(timeFormat), name(name) {};
 
         TimeFormat timeFormat;
-        ConcurrentQueue<core::Log, 10000> logQueue;
+        ConcurrentQueue<core::Log, 10000>& logQueue();
 
         std::vector<std::unique_ptr<Sink>> sinks;
     };
