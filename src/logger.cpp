@@ -80,7 +80,7 @@ void core::LoggerManager::sinkLoop() {
     while (running.load()) {
         std::lock_guard<std::mutex> lock(loggersVectorMutex);
         for (const auto& logger : loggers) {
-            if (!logger->logQueue.tryPop(log)) {
+            if (!logger->logQueue->tryPop(log)) {
                 std::this_thread::yield();
             } else {
                 auto timeString = getTimeString(log.timestamp, logger->timeFormat);
@@ -94,7 +94,7 @@ void core::LoggerManager::sinkLoop() {
     }
 
     for (const auto& logger : loggers) {
-        while (logger->logQueue.tryPop(log)) {
+        while (logger->logQueue->tryPop(log)) {
             auto timeString = getTimeString(log.timestamp, logger->timeFormat);
             for (const auto& sink : logger->sinks) {
                 if (sink->logLevel >= log.level) {
@@ -126,7 +126,7 @@ bool Logger::debug(std::string str) {
     return log(LogLevel::DEBUG, str);
 }
 bool Logger::log(LogLevel level, std::string msg) {
-    return logQueue.push(Log{level, msg});
+    return logQueue->push(Log{level, msg});
 }
 
 // ------------------------ SINKS ----------------------- //
