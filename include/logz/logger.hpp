@@ -12,17 +12,14 @@
 #include <vector>
 
 namespace logz {
-    namespace core {
-        class LoggerManager;
-    }
-
     // ------------------------ ENUMS ----------------------- //
 
     enum LogLevel { NONE, ERROR, INFO, WARNING, DEBUG };
 
     enum TimeFormat { SINCE_PROGRAM_START, TIME_AND_DATE };
 
-    // ----------------------- STRUCTS ---------------------- //
+    // ------------------------ CORE ------------------------ //
+    class Logger;
 
     namespace core {
         struct Log {
@@ -35,8 +32,29 @@ namespace logz {
             Log(LogLevel lvl, std::string msg) : level(lvl), message(std::move(msg)), timestamp(std::chrono::system_clock::now()) {
             }
         };
-    } // namespace core
 
+        class LoggerManager {
+          public:
+            static LoggerManager& instance();
+            std::string getTimeString(std::chrono::system_clock::time_point now, TimeFormat timeFormat);
+            const std::chrono::time_point<std::chrono::high_resolution_clock> startTime = std::chrono::high_resolution_clock::now();
+
+            Logger& createLogger(TimeFormat timeFormat, std::string name);
+
+          private:
+            std::vector<std::unique_ptr<Logger>> loggers;
+            std::mutex loggersVectorMutex;
+            std::atomic<bool> running = (false);
+            std::atomic<bool> ready = (false);
+
+            std::thread sinkThread;
+
+            LoggerManager();
+            ~LoggerManager();
+            void sinkLoop();
+        };
+    } // namespace core
+    
     // ------------------------ SINKS ----------------------- //
 
     class Sink {
@@ -113,29 +131,6 @@ namespace logz {
 
         std::vector<std::unique_ptr<Sink>> sinks;
     };
-
-    namespace core {
-        class LoggerManager {
-          public:
-            static LoggerManager& instance();
-            std::string getTimeString(std::chrono::system_clock::time_point now, TimeFormat timeFormat);
-            const std::chrono::time_point<std::chrono::high_resolution_clock> startTime = std::chrono::high_resolution_clock::now();
-
-            Logger& createLogger(TimeFormat timeFormat, std::string name);
-
-          private:
-            std::vector<std::unique_ptr<Logger>> loggers;
-            std::mutex loggersVectorMutex;
-            std::atomic<bool> running = (false);
-            std::atomic<bool> ready = (false);
-
-            std::thread sinkThread;
-
-            LoggerManager();
-            ~LoggerManager();
-            void sinkLoop();
-        };
-    }; // namespace core
 
     Logger& createLogger(TimeFormat timeFormat, std::string name);
 } // namespace logz

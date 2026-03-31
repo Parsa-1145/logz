@@ -35,7 +35,7 @@ plt.rcParams['axes.edgecolor'] = TEXT_COLOR
 # Read CSV file
 df = pd.read_csv(CSV_FILE)
 # Verify required columns exist
-required_cols = ["async_time_ns", "async_misses"]
+required_cols = ["async_time_ns", "chunk_allocations"]
 if not all(col in df.columns for col in required_cols):
     raise ValueError(f"CSV must contain columns: {required_cols}")
 
@@ -53,7 +53,7 @@ plt.suptitle("Logging Time Distributions", fontsize=16, fontweight='bold', color
 
 # --- Async Histogram ---
 # Changed color to 'cyan' for better visibility on dark backgrounds
-ax1.hist(df["async_time_ns"], bins=BIN_COUNT, color='cyan', edgecolor='white', alpha=0.7)
+ax1.plot(df["async_time_ns"].astype(int), color='cyan', alpha=0.7)
 ax1.set_title("Async Logging", fontsize=12, fontweight='bold')
 ax1.set_xlabel("Time (nanoseconds)", fontsize=10)
 ax1.set_ylabel("Frequency", fontsize=10)
@@ -62,8 +62,8 @@ ax1.grid(axis='y', alpha=0.3, color=GRID_COLOR) # Set grid color
 # --- Sync Histogram ---
 # Changed color to 'magenta' or 'orange' for contrast
 
-ax2.plot(df["async_misses"].astype(int), color='magenta', alpha=0.8)
-ax2.set_title("Async Misses (per run)", fontsize=12, fontweight='bold')
+ax2.plot(df["chunk_allocations"].astype(int), color='magenta', alpha=0.8)
+ax2.set_title("Chunk allocation", fontsize=12, fontweight='bold')
 ax2.set_xlabel("Run index", fontsize=10)
 ax2.set_ylabel("Miss (0=False, 1=True)", fontsize=10)
 ax2.set_ylim(-0.1, 1.1)  # Keeps plot visually clean
