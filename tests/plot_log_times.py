@@ -6,20 +6,17 @@ import numpy as np
 # CONFIGURATION SECTION
 # ======================
 CSV_FILE = "./build/tests/logging_benchmark.csv"
-OUTPUT_FILE = "logging_histograms_dark.png"
+OUTPUT_FILE = "logging_times_dark.png"
 DPI = 300
-BIN_COUNT = 30
 
 # ======================
 # DARK MODE STYLING
 # ======================
-# Define colors
-BG_COLOR = '#121212'       # Very dark gray (almost black)
-AX_COLOR = '#1e1e1e'       # Slightly lighter for the plot area
-TEXT_COLOR = '#e0e0e0'     # Off-white for text
-GRID_COLOR = '#333333'     # Dark gray for grid lines
+BG_COLOR = '#121212'
+AX_COLOR = '#1e1e1e'
+TEXT_COLOR = '#e0e0e0'
+GRID_COLOR = '#333333'
 
-# Apply global settings
 plt.rcParams['figure.facecolor'] = BG_COLOR
 plt.rcParams['axes.facecolor'] = AX_COLOR
 plt.rcParams['text.color'] = TEXT_COLOR
@@ -32,51 +29,43 @@ plt.rcParams['axes.edgecolor'] = TEXT_COLOR
 # ======================
 # DATA PROCESSING
 # ======================
-# Read CSV file
 df = pd.read_csv(CSV_FILE)
-# Verify required columns exist
-required_cols = ["async_time_ns", "chunk_allocations"]
+
+required_cols = ["default_logger_time", "fast_logger_time"]
 if not all(col in df.columns for col in required_cols):
     raise ValueError(f"CSV must contain columns: {required_cols}")
+
+default_times = df["default_logger_time"].astype(int)
+fast_times = df["fast_logger_time"].astype(int)
 
 # ======================
 # PLOT CREATION
 # ======================
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5), dpi=DPI)
-ax1: plt.Axes
-ax2: plt.Axes
-
-# Set figure background explicitly (sometimes rcParams doesn't catch it immediately)
+fig, ax = plt.subplots(figsize=(12, 5), dpi=DPI)
 fig.patch.set_facecolor(BG_COLOR)
 
-plt.suptitle("Logging Time Distributions", fontsize=16, fontweight='bold', color=TEXT_COLOR)
+plt.title("Logger Performance Comparison", fontsize=16, fontweight='bold')
 
-# --- Async Histogram ---
-# Changed color to 'cyan' for better visibility on dark backgrounds
-ax1.plot(df["async_time_ns"].astype(int), color='cyan', alpha=0.7)
-ax1.set_title("Async Logging", fontsize=12, fontweight='bold')
-ax1.set_xlabel("Time (nanoseconds)", fontsize=10)
-ax1.set_ylabel("Frequency", fontsize=10)
-ax1.grid(axis='y', alpha=0.3, color=GRID_COLOR) # Set grid color
+# Plot both series
+ax.plot(default_times, color='orange', alpha=0.8, label="Default Logger")
+ax.plot(fast_times, color='cyan', alpha=0.8, label="Fast Logger")
 
-# --- Sync Histogram ---
-# Changed color to 'magenta' or 'orange' for contrast
+ax.set_xlabel("Run index")
+ax.set_ylabel("Time (nanoseconds)")
+ax.grid(alpha=0.3, color=GRID_COLOR)
 
-ax2.plot(df["chunk_allocations"].astype(int), color='magenta', alpha=0.8)
-ax2.set_title("Chunk allocation", fontsize=12, fontweight='bold')
-ax2.set_xlabel("Run index", fontsize=10)
-ax2.set_ylabel("Miss (0=False, 1=True)", fontsize=10)
-ax2.set_ylim(-0.1, 1.1)  # Keeps plot visually clean
-ax2.grid(axis='y', alpha=0.3, color=GRID_COLOR)
+# Median lines
+default_median = np.median(default_times)
+fast_median = np.median(fast_times)
 
-# Add median lines for comparison
-async_median = np.median(df["async_time_ns"])
+ax.axhline(default_median, color='orange', linestyle='--',
+           label=f'Default median: {default_median:.0f} ns')
 
+ax.axhline(fast_median, color='cyan', linestyle='--',
+           label=f'Fast median: {fast_median:.0f} ns')
 
-# Changed median line color to yellow for visibility
-ax1.axvline(async_median, color='yellow', linestyle='--', label=f'Median: {async_median:.0f} ns')
-ax1.legend(facecolor=AX_COLOR, edgecolor=TEXT_COLOR, labelcolor=TEXT_COLOR)
+ax.legend(facecolor=AX_COLOR, edgecolor=TEXT_COLOR, labelcolor=TEXT_COLOR)
 
-# Adjust layout and save
-plt.tight_layout(rect=[0, 0, 1, 0.95])
+plt.tight_layout()
+plt.savefig(OUTPUT_FILE, dpi=DPI, facecolor=fig.get_facecolor())
 plt.show()

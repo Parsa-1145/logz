@@ -3,8 +3,8 @@
 using namespace logz;
 
 int main(){
-    Logger& logger1 = createLogger(logz::SINCE_PROGRAM_START, "LOGGER1");
-    Logger& logger2 = createLogger(logz::SINCE_PROGRAM_START, "LOGGER2");
+    DefaultLogger& logger1 = createDefaultLogger(logz::SINCE_PROGRAM_START, "LOGGER1");
+    DefaultLogger& logger2 = createDefaultLogger(logz::SINCE_PROGRAM_START, "LOGGER2");
 
     logger1.addFileSink("testLog.txt", logz::DEBUG);
     logger2.addFileSink("testLog.txt", logz::DEBUG);

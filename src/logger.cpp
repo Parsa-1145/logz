@@ -2,7 +2,10 @@
 #include <X11/X.h>
 #include <atomic>
 #include <chrono>
+#include <cstddef>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <iostream>
 #include <map>
 #include <memory>
@@ -27,11 +30,11 @@ const std::map<LogLevel, const char*> ConsoleSink::levelColors = {
 
 // ----------------------- UTILITY ---------------------- //
 
-std::string LoggerManager::getTimeString(std::chrono::system_clock::time_point now, TimeFormat timeFormat) {
+std::string getTimeString(std::chrono::system_clock::time_point now, TimeFormat timeFormat) {
     std::stringstream ss;
 
     if (timeFormat == SINCE_PROGRAM_START) {
-        auto totalMicroseconds = std::chrono::duration_cast<std::chrono::microseconds>(now - startTime).count();
+        auto totalMicroseconds = std::chrono::duration_cast<std::chrono::microseconds>(now - LoggerManager::instance().startTime).count();
 
         long long minutes = totalMicroseconds / 60000000;
         long long seconds = (totalMicroseconds % 60000000) / 1000000;
@@ -68,11 +71,18 @@ LoggerManager& LoggerManager::instance() {
     static LoggerManager instance;
     return instance;
 }
-Logger& LoggerManager::createLogger(TimeFormat timeFormat, std::string name) {
+DefaultLogger& LoggerManager::createDefaultLogger(TimeFormat timeFormat, std::string name) {
     std::lock_guard<std::mutex> lock(loggersVectorMutex);
-    loggers.push_back(std::move(std::unique_ptr<Logger>(new Logger(timeFormat, name))));
-    return *loggers.back();
+    loggers.push_back(std::move(std::unique_ptr<Logger>(new DefaultLogger(timeFormat, name))));
+    return static_cast<DefaultLogger&>(*loggers.back());
 }
+
+FastLogger& LoggerManager::createFastLogger(std::string name){
+    std::lock_guard<std::mutex> lock(loggersVectorMutex);
+    loggers.push_back(std::move(std::unique_ptr<Logger>(new FastLogger(name))));
+    return static_cast<FastLogger&>(*loggers.back());
+}
+
 void core::LoggerManager::sinkLoop() {
     ready.store(true);
 
@@ -80,53 +90,73 @@ void core::LoggerManager::sinkLoop() {
     while (running.load()) {
         std::lock_guard<std::mutex> lock(loggersVectorMutex);
         for (const auto& logger : loggers) {
-            if (!logger->logQueue->tryPop(log)) {
-                std::this_thread::yield();
-            } else {
-                auto timeString = getTimeString(log.timestamp, logger->timeFormat);
-                for (const auto& sink : logger->sinks) {
-                    if (sink->logLevel >= log.level) {
-                        sink->log(log.message, logger->name, timeString, log.level);
-                    }
-                }
-            }
+            logger->sinkLogs();
         }
+        std::this_thread::yield();
     }
 
     for (const auto& logger : loggers) {
-        while (logger->logQueue->tryPop(log)) {
-            auto timeString = getTimeString(log.timestamp, logger->timeFormat);
-            for (const auto& sink : logger->sinks) {
-                if (sink->logLevel >= log.level) {
-                    sink->log(log.message, logger->name, timeString, log.level);
-                }
-            }
+        for (const auto& logger : loggers) {
+            logger->sinkLogs();
         }
     }
 
     ready.store(true);
 }
 
-Logger& logz::createLogger(TimeFormat timeFormat, std::string name) {
-    return LoggerManager::instance().createLogger(timeFormat, name);
+DefaultLogger& logz::createDefaultLogger(TimeFormat timeFormat, std::string name) {
+    return LoggerManager::instance().createDefaultLogger(timeFormat, name);
+}
+FastLogger& logz::createFastLogger(std::string name){
+    return LoggerManager::instance().createFastLogger(name);
 }
 
+void DefaultLogger::sinkLogs() {
+    core::Log log;
+    while (logQueue->tryPop(log)) {
+        auto timeString = getTimeString(log.timestamp, this->timeFormat);
+        for (const auto& sink : sinks) {
+            if (sink->logLevel >= log.level) {
+                sink->log(log.message, this->name, timeString, log.level);
+            }
+        }
+    }
+}
+
+void FastLogger::sinkLogs() {
+    char* log;
+    while (logQueue->tryPop(log)) {
+        for (const auto& sink : sinks) {
+            sink->log(log);
+        }
+        free(log);
+    }
+}
 // ----------------------- LOGGING ---------------------- //
 
-bool Logger::warning(std::string str) {
+bool DefaultLogger::warning(std::string str) {
     return log(LogLevel::WARNING, str);
 }
-bool Logger::info(std::string str) {
+bool DefaultLogger::info(std::string str) {
     return log(LogLevel::INFO, str);
 }
-bool Logger::error(std::string str) {
+bool DefaultLogger::error(std::string str) {
     return log(LogLevel::ERROR, str);
 }
-bool Logger::debug(std::string str) {
+bool DefaultLogger::debug(std::string str) {
     return log(LogLevel::DEBUG, str);
 }
-bool Logger::log(LogLevel level, std::string msg) {
+bool DefaultLogger::log(LogLevel level, std::string msg) {
     return logQueue->push(Log{level, msg});
+}
+bool FastLogger::log(const char* msg) {
+    if (!msg) return false;
+
+    size_t len = std::strlen(msg) + 1;
+    char* buffer = (char*) malloc(sizeof(char) * len);
+    std::memcpy(buffer, msg, len);
+
+    return logQueue->push(buffer);
 }
 
 // ------------------------ SINKS ----------------------- //
@@ -161,18 +191,23 @@ void logz::ConsoleSink::log(const std::string& message, const std::string& logge
         std::cout << timeString << " " << levelStrings.at(level) << " [" << loggerName << "] " << message << std::endl;
     }
 }
+void logz::ConsoleSink::log(const char* message){
+    std::cout << message << std::endl;
+}
 
 // --------- FILE --------- //
 
 void logz::FileSink::log(const std::string& message, const std::string& loggerName, const std::string& timeString, LogLevel level) {
     file << timeString << " " << levelStrings.at(level) << " [" << loggerName << "] " << message << std::endl;
 }
+void logz::FileSink::log(const char* message){
+    file << message << std::endl;
+}
 void FileSink::onClose() {
     if (file.is_open()) {
         file.close();
     }
 }
-
 std::ofstream& FileSink::getFileStream(const std::string& path) {
     std::lock_guard<std::mutex> lock(fileRegistryMutex);
 

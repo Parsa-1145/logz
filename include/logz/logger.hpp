@@ -20,6 +20,8 @@ namespace logz {
 
     // ------------------------ CORE ------------------------ //
     class Logger;
+    class DefaultLogger;
+    class FastLogger;
 
     namespace core {
         struct Log {
@@ -39,7 +41,8 @@ namespace logz {
             std::string getTimeString(std::chrono::system_clock::time_point now, TimeFormat timeFormat);
             const std::chrono::time_point<std::chrono::high_resolution_clock> startTime = std::chrono::high_resolution_clock::now();
 
-            Logger& createLogger(TimeFormat timeFormat, std::string name);
+            DefaultLogger& createDefaultLogger(TimeFormat timeFormat, std::string name);
+            FastLogger& createFastLogger(std::string name);
 
           private:
             std::vector<std::unique_ptr<Logger>> loggers;
@@ -54,11 +57,13 @@ namespace logz {
             void sinkLoop();
         };
     } // namespace core
-    
+
     // ------------------------ SINKS ----------------------- //
 
     class Sink {
         friend class core::LoggerManager;
+        friend class DefaultLogger;
+        friend class FastLogger;
         friend class Logger;
 
       public:
@@ -72,11 +77,14 @@ namespace logz {
         Sink(LogLevel logLevel) : logLevel(logLevel) {};
         virtual void onClose() {};
         virtual void log(const std::string& message, const std::string& loggerName, const std::string& timeString, LogLevel level) {};
+        virtual void log(const char* message) {};
     };
 
     class ConsoleSink : public Sink {
       public:
         void log(const std::string& message, const std::string& loggerName, const std::string& timeString, LogLevel level) override;
+        void log(const char* message) override;
+
         ConsoleSink(bool colored, LogLevel logLevel) : Sink(logLevel), colored(colored) {
         }
 
@@ -93,6 +101,7 @@ namespace logz {
 
       private:
         void log(const std::string& message, const std::string& loggerName, const std::string& timeString, LogLevel level) override;
+        void log(const char* message) override;
 
         inline static std::map<std::string, std::unique_ptr<std::ofstream>> fileRegistry{};
         inline static std::mutex fileRegistryMutex{};
@@ -112,6 +121,18 @@ namespace logz {
         ConsoleSink& addConsoleSink(bool colored, LogLevel logLevel);
         FileSink& addFileSink(std::string path, LogLevel logLevel);
 
+      protected:
+        friend class core::LoggerManager;
+
+        Logger(std::string name) : name(name) {};
+        virtual void sinkLogs() = 0;
+
+        const std::string name;
+        std::vector<std::unique_ptr<Sink>> sinks;
+    };
+
+    class DefaultLogger : public Logger {
+      public:
         bool log(LogLevel level, std::string str);
 
         bool warning(std::string str);
@@ -120,17 +141,29 @@ namespace logz {
         bool debug(std::string str);
 
       private:
-        friend class core::LoggerManager;
-
-        const std::string name;
-
-        Logger(TimeFormat timeFormat, std::string name) : timeFormat(timeFormat), name(name) {};
-
-        TimeFormat timeFormat;
+        friend core::LoggerManager;
         std::unique_ptr<ConcurrentQueue<core::Log, 1024>> logQueue = std::make_unique<ConcurrentQueue<core::Log, 1024>>();
+        TimeFormat timeFormat;
 
-        std::vector<std::unique_ptr<Sink>> sinks;
+        void sinkLogs() override;
+
+        DefaultLogger(TimeFormat timeFormat, std::string name) : Logger(name), timeFormat(timeFormat) {};
     };
 
-    Logger& createLogger(TimeFormat timeFormat, std::string name);
+    class FastLogger : public Logger {
+      public:
+        bool log(const char* message);
+
+      private:
+        friend core::LoggerManager;
+
+        FastLogger(std::string name) : Logger(name) {};
+
+        void sinkLogs() override;
+
+        std::unique_ptr<ConcurrentQueue<char*, 1024>> logQueue = std::make_unique<ConcurrentQueue<char*, 1024>>();
+    };
+
+    DefaultLogger& createDefaultLogger(TimeFormat timeFormat, std::string name);
+    FastLogger& createFastLogger(std::string name);
 } // namespace logz
