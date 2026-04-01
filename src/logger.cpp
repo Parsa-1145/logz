@@ -160,6 +160,12 @@ bool FastLogger::log(const char* msg) {
 
     return logQueue->push(buffer);
 }
+bool FastLogger::logInt(int num){
+    std::array<char, 128> buffer;
+    auto result = std::to_chars(buffer.data(), buffer.data() + buffer.size(), num);
+    *result.ptr = '\0';
+    return logQueue->push(buffer);
+}
 
 // ------------------------ SINKS ----------------------- //
 

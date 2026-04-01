@@ -153,7 +153,7 @@ namespace logz {
     class FastLogger : public Logger {
       public:
         bool log(const char* message);
-        // bool logInt(int num);
+        bool logInt(int num);
 
       private:
         friend core::LoggerManager;
