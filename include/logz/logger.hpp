@@ -153,6 +153,7 @@ namespace logz {
     class FastLogger : public Logger {
       public:
         bool log(const char* message);
+        // bool logInt(int num);
 
       private:
         friend core::LoggerManager;
@@ -161,7 +162,7 @@ namespace logz {
 
         void sinkLogs() override;
 
-        std::unique_ptr<ConcurrentQueue<char*, 1024>> logQueue = std::make_unique<ConcurrentQueue<char*, 1024>>();
+        std::unique_ptr<ConcurrentQueue<std::array<char, 128>, 1024>> logQueue = std::make_unique<ConcurrentQueue<std::array<char, 128>, 1024>>();
     };
 
     DefaultLogger& createDefaultLogger(TimeFormat timeFormat, std::string name);

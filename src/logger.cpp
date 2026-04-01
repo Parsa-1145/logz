@@ -77,7 +77,7 @@ DefaultLogger& LoggerManager::createDefaultLogger(TimeFormat timeFormat, std::st
     return static_cast<DefaultLogger&>(*loggers.back());
 }
 
-FastLogger& LoggerManager::createFastLogger(std::string name){
+FastLogger& LoggerManager::createFastLogger(std::string name) {
     std::lock_guard<std::mutex> lock(loggersVectorMutex);
     loggers.push_back(std::move(std::unique_ptr<Logger>(new FastLogger(name))));
     return static_cast<FastLogger&>(*loggers.back());
@@ -107,7 +107,7 @@ void core::LoggerManager::sinkLoop() {
 DefaultLogger& logz::createDefaultLogger(TimeFormat timeFormat, std::string name) {
     return LoggerManager::instance().createDefaultLogger(timeFormat, name);
 }
-FastLogger& logz::createFastLogger(std::string name){
+FastLogger& logz::createFastLogger(std::string name) {
     return LoggerManager::instance().createFastLogger(name);
 }
 
@@ -124,12 +124,11 @@ void DefaultLogger::sinkLogs() {
 }
 
 void FastLogger::sinkLogs() {
-    char* log;
+    std::array<char, 128> log;
     while (logQueue->tryPop(log)) {
         for (const auto& sink : sinks) {
-            sink->log(log);
+            sink->log(log.data());
         }
-        free(log);
     }
 }
 // ----------------------- LOGGING ---------------------- //
@@ -152,9 +151,12 @@ bool DefaultLogger::log(LogLevel level, std::string msg) {
 bool FastLogger::log(const char* msg) {
     if (!msg) return false;
 
-    size_t len = std::strlen(msg) + 1;
-    char* buffer = (char*) malloc(sizeof(char) * len);
-    std::memcpy(buffer, msg, len);
+    auto len = std::strlen(msg);
+    if (len >= 128) return false;
+
+    std::array<char, 128> buffer;
+    std::strncpy(buffer.data(), msg, len);
+    buffer[len] = '\0';
 
     return logQueue->push(buffer);
 }
@@ -191,7 +193,7 @@ void logz::ConsoleSink::log(const std::string& message, const std::string& logge
         std::cout << timeString << " " << levelStrings.at(level) << " [" << loggerName << "] " << message << std::endl;
     }
 }
-void logz::ConsoleSink::log(const char* message){
+void logz::ConsoleSink::log(const char* message) {
     std::cout << message << std::endl;
 }
 
@@ -200,7 +202,7 @@ void logz::ConsoleSink::log(const char* message){
 void logz::FileSink::log(const std::string& message, const std::string& loggerName, const std::string& timeString, LogLevel level) {
     file << timeString << " " << levelStrings.at(level) << " [" << loggerName << "] " << message << std::endl;
 }
-void logz::FileSink::log(const char* message){
+void logz::FileSink::log(const char* message) {
     file << message << std::endl;
 }
 void FileSink::onClose() {

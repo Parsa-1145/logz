@@ -42,7 +42,7 @@ template <typename T, std::size_t ChunkCapacity = 1024> class ConcurrentQueue {
             allocated = true;
         }
         producerChunk->buffer[head] = item;
-        head.store(head+1);
+        head.store(head + 1);
         return allocated;
     }
 
@@ -56,7 +56,7 @@ template <typename T, std::size_t ChunkCapacity = 1024> class ConcurrentQueue {
             allocated = true;
         }
         producerChunk->buffer[head] = std::move(item);
-        head.store(head+1);
+        head.store(head + 1);
         return allocated;
     }
 
@@ -76,7 +76,7 @@ template <typename T, std::size_t ChunkCapacity = 1024> class ConcurrentQueue {
 
         auto currentHead = head.load();
 
-        if((nextChunck == nullptr) && (tail >= currentHead)){
+        if ((nextChunck == nullptr) && (tail >= currentHead)) {
             return false;
         }
 

@@ -66,6 +66,5 @@ ax.axhline(fast_median, color='cyan', linestyle='--',
 
 ax.legend(facecolor=AX_COLOR, edgecolor=TEXT_COLOR, labelcolor=TEXT_COLOR)
 
-plt.tight_layout()
-plt.savefig(OUTPUT_FILE, dpi=DPI, facecolor=fig.get_facecolor())
+# plt.tight_layout()
 plt.show()

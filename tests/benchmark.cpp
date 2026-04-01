@@ -41,22 +41,22 @@ int main() {
 
     for (int run = 0; run < numRuns; run++) {
         unsigned int chunkAllocations = 0;
+
+
         auto prevTime = chrono::high_resolution_clock::now();
-        chunkAllocations += log.log(ERROR, "err");
-        chunkAllocations += log.log(DEBUG, "debug");
-        chunkAllocations += log.log(INFO, "info");
-        chunkAllocations += log.log(WARNING, "warning");
+        char buffer[32];
+        std::to_chars(buffer, buffer + sizeof(buffer), run);
+        chunkAllocations += log.log(WARNING, buffer);
         auto defaultTime = chrono::high_resolution_clock::now() - prevTime;
 
         prevTime = chrono::high_resolution_clock::now();
-        chunkAllocations += logFast.log("err");
-        chunkAllocations += logFast.log("debug");
-        chunkAllocations += logFast.log("info");
-        chunkAllocations += logFast.log("warning");
+        char buffer2[32];
+        std::to_chars(buffer2, buffer2 + sizeof(buffer2), run);
+        chunkAllocations += logFast.log(buffer);
         auto fastTime = chrono::high_resolution_clock::now() - prevTime;
 
-        float meanDefaultTimeNs = ((float)defaultTime.count()) / 4;
-        float meanFastTimeNs = ((float)fastTime.count()) / 4;
+        float meanDefaultTimeNs = ((float)defaultTime.count());
+        float meanFastTimeNs = ((float)fastTime.count());
         csvFile << run << "," << meanDefaultTimeNs << "," << meanFastTimeNs << "," << chunkAllocations << "\n";
     }
 
