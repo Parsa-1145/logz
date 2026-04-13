@@ -140,6 +140,27 @@ namespace logz {
         bool error(std::string str);
         bool debug(std::string str);
 
+        template <typename... Args>
+        bool logf(LogLevel level, std::format_string<Args...> fmt, Args&&... args) {
+            return log(level, std::format(fmt, std::forward<Args>(args)...));
+        }
+        template <typename... Args>
+        bool warningf(std::format_string<Args...> fmt, Args&&... args) {
+            return warning(std::format(fmt, std::forward<Args>(args)...));
+        }
+        template <typename... Args>
+        bool infof(std::format_string<Args...> fmt, Args&&... args) {
+            return info(std::format(fmt, std::forward<Args>(args)...));
+        }
+        template <typename... Args>
+        bool errorf(std::format_string<Args...> fmt, Args&&... args) {
+            return error(std::format(fmt, std::forward<Args>(args)...));
+        }
+        template <typename... Args>
+        bool debugf(std::format_string<Args...> fmt, Args&&... args) {
+            return debug(std::format(fmt, std::forward<Args>(args)...));
+        }
+
       private:
         friend core::LoggerManager;
         std::unique_ptr<ConcurrentQueue<core::Log, 1024>> logQueue = std::make_unique<ConcurrentQueue<core::Log, 1024>>();

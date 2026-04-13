@@ -1,2 +1,0 @@
-[00:00:000:355] [INFO]  [LOGGER1] asd1
-[00:00:000:356] [INFO]  [LOGGER2] asd2
